@@ -1,6 +1,10 @@
 # TIDECRAFT
 
-An original maritime roguelike deckbuilder built with zero external dependencies and zero network requests. Chart your descent across branching abyssal sea-chart routes, master the shifting **Ebb / Swell / Surge** Tide Cycle, build synergistic card combos, gather brass nautical charms, and slay **Vaelgorth, the Trench Sovereign**.
+[![make.fun · best-roguelike-deckbuilder-game-20261212-1600](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
+[![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/fariddesu/makefun-roguelike-deckbuilder-free/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
+[![reward](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/fariddesu/makefun-roguelike-deckbuilder-free/reward.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
+
+An original maritime roguelike deckbuilder built for [make.fun](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600) with zero external dependencies and zero network requests. Chart your descent across branching abyssal sea-chart routes, master the shifting **Ebb / Swell / Surge** Tide Cycle, build synergistic card combos, gather brass nautical charms, and slay **Vaelgorth, the Trench Sovereign**.
 
 ## Play Locally
 
