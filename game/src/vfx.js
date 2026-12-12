@@ -1,4 +1,4 @@
-// Combat VFX engine: floating damage/block numbers, slash arcs, rings, particles, screen shake.
+// Combat VFX engine: floating damage/block numbers, slash arcs, water splash/bubbles, impact screen shake.
 
 export function createVfxSystem() {
   const popups = [];
@@ -25,6 +25,7 @@ export function createVfxSystem() {
       const angle = (Math.PI * 2 * i) / count + (i % 3) * 0.17;
       const spd = speed * (0.45 + ((i * 37) % 10) / 14);
       particles.push({
+        kind: 'spark',
         x,
         y,
         vx: Math.cos(angle) * spd,
@@ -33,6 +34,42 @@ export function createVfxSystem() {
         color,
         life: 0.45 + (i % 5) * 0.08,
         maxLife: 0.85,
+      });
+    }
+  }
+
+  function addWaterSplash({ x, y, count = 14, color = '#7de9ff', speed = 185 }) {
+    for (let i = 0; i < count; i += 1) {
+      const spread = -Math.PI * 0.88 + (Math.PI * 0.76 * i) / Math.max(1, count - 1) + ((i % 3) - 1) * 0.12;
+      const spd = speed * (0.52 + ((i * 29) % 11) / 14);
+      particles.push({
+        kind: 'splash',
+        x: x + ((i % 5) - 2) * 5,
+        y: y + ((i % 3) - 1) * 4,
+        vx: Math.cos(spread) * spd,
+        vy: Math.sin(spread) * spd - 36,
+        radius: 2.8 + (i % 4) * 1.25,
+        color: i % 3 === 0 ? '#e6fbff' : color,
+        life: 0.48 + (i % 4) * 0.1,
+        maxLife: 0.88,
+      });
+    }
+  }
+
+  function addBubbleRise({ x, y, count = 10, spread = 46 }) {
+    for (let i = 0; i < count; i += 1) {
+      const offsetFrac = count <= 1 ? 0 : (i / (count - 1)) * 2 - 1;
+      particles.push({
+        kind: 'bubble',
+        x: x + offsetFrac * spread + ((i % 3) - 1) * 8,
+        y: y + ((i * 19) % 30) - 10,
+        vx: ((i % 5) - 2) * 8,
+        vy: -(48 + (i % 4) * 20),
+        wobblePhase: i * 1.15,
+        radius: 3.4 + (i % 4) * 1.9,
+        color: i % 2 === 0 ? '#a8f4ff' : '#d8fcff',
+        life: 0.78 + (i % 4) * 0.16,
+        maxLife: 1.25,
       });
     }
   }
@@ -64,6 +101,13 @@ export function createVfxSystem() {
     shakeMag = Math.max(shakeMag, amount);
   }
 
+  function addImpactShake(damage, isSurge = false) {
+    if (damage <= 0) return;
+    const base = Math.min(6.5, 3.2 + damage * 0.2);
+    const surgeBoost = isSurge ? Math.min(6.0, 3.6 + damage * 0.14) : 0;
+    addShake(base + surgeBoost);
+  }
+
   function clear() {
     popups.length = 0;
     particles.length = 0;
@@ -86,10 +130,22 @@ export function createVfxSystem() {
     for (let i = particles.length - 1; i >= 0; i -= 1) {
       const pt = particles[i];
       pt.life -= dt;
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.vy += 180 * dt;
-      pt.vx *= 0.96;
+      if (pt.kind === 'bubble') {
+        pt.wobblePhase += dt * 6.2;
+        pt.x += (pt.vx + Math.sin(pt.wobblePhase) * 26) * dt;
+        pt.y += pt.vy * dt;
+        pt.vy *= 0.99;
+      } else if (pt.kind === 'splash') {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 280 * dt;
+        pt.vx *= 0.95;
+      } else {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 180 * dt;
+        pt.vx *= 0.96;
+      }
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
@@ -149,13 +205,43 @@ export function createVfxSystem() {
       ctx.restore();
     }
 
-    // Particles
+    // Particles (sparks, water splashes, and rising ocean bubbles)
     for (const pt of particles) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / 0.45));
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
-      ctx.fill();
+      const fade = Math.max(0, Math.min(1, pt.life / 0.45));
+      if (pt.kind === 'bubble') {
+        ctx.save();
+        ctx.globalAlpha = fade * 0.85;
+        ctx.fillStyle = 'rgba(128, 234, 255, 0.22)';
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Specular glint on upper-left of bubble
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pt.x - pt.radius * 0.34, pt.y - pt.radius * 0.34, Math.max(1, pt.radius * 0.28), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (pt.kind === 'splash') {
+        const ang = Math.atan2(pt.vy, pt.vx);
+        ctx.save();
+        ctx.globalAlpha = fade * 0.92;
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.radius * 1.65, pt.radius * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Floating combat numbers & status popups
@@ -183,9 +269,12 @@ export function createVfxSystem() {
   return {
     addPopup,
     addBurst,
+    addWaterSplash,
+    addBubbleRise,
     addSlashArc,
     addRing,
     addShake,
+    addImpactShake,
     clear,
     update,
     getShakeOffset,

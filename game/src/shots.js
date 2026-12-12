@@ -130,9 +130,14 @@ export function stageShotScene(shotName, app, helpers) {
   combat.lastLog = 'Aiming Undertow Slash at Lantern Angler  •  Click Enemy or press [Enter] to strike';
 
   const pos = getEnemyPositions(foes)[0];
+  foes[0].hitFlash = 0.62;
   app.vfx.clear();
   app.vfx.addSlashArc({ x: pos.x - 14, y: pos.y + 4, color: '#f48c42', radius: 64, angle: -0.45 });
   app.vfx.addBurst({ x: pos.x - 6, y: pos.y + 2, color: '#ffcf6b', count: 16, speed: 150 });
+  app.vfx.addWaterSplash({ x: pos.x - 4, y: pos.y + 10, count: 14, color: '#7de9ff', speed: 185 });
+  app.vfx.addBubbleRise({ x: pos.x - 10, y: pos.y + 26, count: 10, spread: 48 });
+  app.vfx.addBubbleRise({ x: 268, y: 360, count: 7, spread: 54 });
+  app.vfx.update(0.11);
   app.vfx.addPopup({ x: pos.x - 62, y: pos.y - 54, text: '-18', color: '#ffdf6b', size: 34, life: 0.9 });
   app.vfx.addPopup({ x: 268, y: 234, text: '+14 HULL', color: '#6fd3ff', size: 22, life: 0.9 });
 }

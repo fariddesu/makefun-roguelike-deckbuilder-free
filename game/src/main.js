@@ -94,25 +94,49 @@ function handleCombatEvent(ev) {
   const enemyPos = getEnemyPositions(combat.enemies);
   const playerPos = getPlayerPosition();
 
-  if (ev.type === 'enemy_hit') {
+  if (ev.type === 'card_play') {
+    let originX = playerPos.x + 28;
+    let originY = playerPos.y - 6;
+    if (ev.targetEnemy) {
+      const tIdx = combat.enemies.indexOf(ev.targetEnemy);
+      const tPos = enemyPos[tIdx];
+      if (tPos) {
+        originX = tPos.x;
+        originY = tPos.y + 8;
+      }
+    } else if (ev.card && ev.card.target === 'all') {
+      originX = VIEWPORT.width * 0.62;
+      originY = 345;
+    }
+    const splashColor = ev.card?.type === 'strike' ? '#8cecff' : ev.card?.type === 'current' ? '#c9a6ff' : '#6fd8ff';
+    app.vfx.addWaterSplash({ x: originX, y: originY, count: 12, color: splashColor, speed: 170 });
+    app.vfx.addBubbleRise({ x: originX, y: originY + 12, count: 8, spread: 42 });
+  } else if (ev.type === 'enemy_hit') {
     const idx = combat.enemies.indexOf(ev.enemy);
     const pos = enemyPos[idx] ?? { x: 880, y: 340 };
     app.audio.playStrike();
     app.vfx.addSlashArc({ x: pos.x, y: pos.y, color: ev.label === 'CRUSH' ? '#c084fc' : '#f48c42' });
-    app.vfx.addBurst({ x: pos.x, y: pos.y, color: '#ffcf6b', count: 14 });
+    app.vfx.addBurst({ x: pos.x, y: pos.y, color: ev.isSurge ? '#ffdf6b' : '#ffcf6b', count: ev.isSurge ? 18 : 14 });
+    app.vfx.addWaterSplash({ x: pos.x, y: pos.y + 8, count: ev.isSurge ? 14 : 9, color: '#7de9ff', speed: 185 });
     if (ev.amount > 0) {
       const prefix = ev.label ? `${ev.label} ` : '';
       app.vfx.addPopup({
         x: pos.x + 8,
         y: pos.y - 36,
         text: `${prefix}-${ev.amount}`,
-        color: ev.amount >= 14 ? '#ffdf6b' : '#ffffff',
-        size: ev.amount >= 14 ? 32 : 25,
+        color: ev.amount >= 14 || ev.isSurge ? '#ffdf6b' : '#ffffff',
+        size: ev.amount >= 14 || ev.isSurge ? 32 : 25,
       });
-      if (ev.amount >= 14) app.vfx.addShake(8);
+      app.vfx.addImpactShake(ev.amount, ev.isSurge);
     } else if (ev.blocked > 0) {
       app.vfx.addPopup({ x: pos.x, y: pos.y - 30, text: `BLOCKED ${ev.blocked}`, color: '#74d2ff', size: 20 });
     }
+  } else if (ev.type === 'enemy_defeated') {
+    const idx = combat.enemies.indexOf(ev.enemy);
+    const pos = enemyPos[idx] ?? { x: 880, y: 340 };
+    app.vfx.addWaterSplash({ x: pos.x, y: pos.y, count: 22, color: '#8ef0ff', speed: 220 });
+    app.vfx.addBubbleRise({ x: pos.x, y: pos.y + 10, count: 16, spread: 58 });
+    app.vfx.addRing({ x: pos.x, y: pos.y, color: '#74e2ec', maxRadius: 96 });
   } else if (ev.type === 'crush') {
     app.audio.playCrush();
     app.vfx.addShake(11);
@@ -123,8 +147,9 @@ function handleCombatEvent(ev) {
   } else if (ev.type === 'player_hit') {
     app.audio.playStrike();
     if (ev.amount > 0) {
-      app.vfx.addShake(9);
+      app.vfx.addImpactShake(ev.amount, false);
       app.vfx.addBurst({ x: playerPos.x, y: playerPos.y, color: '#ff6b6b', count: 14 });
+      app.vfx.addWaterSplash({ x: playerPos.x, y: playerPos.y + 8, count: 10, color: '#8ae8ff', speed: 165 });
       app.vfx.addPopup({ x: playerPos.x, y: playerPos.y - 46, text: `-${ev.amount}`, color: '#ff7070', size: 30 });
     } else if (ev.blocked > 0) {
       app.audio.playHull();

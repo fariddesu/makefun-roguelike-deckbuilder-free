@@ -173,11 +173,13 @@ export function createCombatState({ run, enemies, roomType, rng, onEvent }) {
       run.stats.totalDamage += remaining;
     }
     enemy.hitFlash = 1.0;
+    enemy.lungeOffset = 10;
     emit({
       type: 'enemy_hit',
       enemy,
       amount: remaining,
       blocked,
+      isSurge: combat.getTidePhase().id === 'surge',
       label: opts.label || null,
     });
     if (enemy.hp <= 0) {
@@ -474,8 +476,9 @@ export function createCombatState({ run, enemies, roomType, rng, onEvent }) {
       combat.player.hitFlash = Math.max(0, combat.player.hitFlash - dt * 3.2);
     }
     for (const enemy of combat.enemies) {
-      if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt * 3.2);
+      if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt * 3.4);
       if (enemy.lungeOffset < 0) enemy.lungeOffset = Math.min(0, enemy.lungeOffset + dt * 110);
+      else if (enemy.lungeOffset > 0) enemy.lungeOffset = Math.max(0, enemy.lungeOffset - dt * 90);
     }
 
     if (combat.phase !== 'enemy') return;

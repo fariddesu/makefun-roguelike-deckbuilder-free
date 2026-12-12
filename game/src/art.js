@@ -93,16 +93,48 @@ export function drawAbyssalBackdrop(ctx, w, h, time, tideColor = PALETTE.tideEbb
   ctx.restore();
 }
 
-export function drawNavigatorVessel(ctx, x, y, time, hull = 0, hitFlash = 0) {
-  const bob = Math.sin(time * 2.2) * 5;
-  ctx.save();
-  ctx.translate(x, y + bob);
+export function computeIdleBob(time, phaseOffset = 0, ampY = 5.5) {
+  const t = time + phaseOffset;
+  return {
+    y: Math.sin(t * 2.1) * ampY + Math.sin(t * 1.15) * (ampY * 0.35),
+    x: Math.cos(t * 1.3) * (ampY * 0.42),
+    tilt: Math.sin(t * 1.7 + 0.6) * 0.032,
+  };
+}
 
-  // Soft seabed shadow
+function drawHitFlashOverlay(ctx, intensity, radius) {
+  if (intensity <= 0.08) return;
+  ctx.save();
+  const flashGrad = ctx.createRadialGradient(0, -4, radius * 0.12, 0, -4, radius * 1.18);
+  flashGrad.addColorStop(0, `rgba(255, 250, 224, ${Math.min(0.72, intensity * 0.72)})`);
+  flashGrad.addColorStop(0.58, `rgba(255, 196, 112, ${Math.min(0.45, intensity * 0.48)})`);
+  flashGrad.addColorStop(1, 'rgba(255, 140, 66, 0)');
+  ctx.fillStyle = flashGrad;
+  ctx.beginPath();
+  ctx.arc(0, -4, radius * 1.18, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = `rgba(255, 246, 200, ${Math.min(0.9, intensity * 0.9)})`;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(0, -2, radius * 0.88, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawNavigatorVessel(ctx, x, y, time, hull = 0, hitFlash = 0) {
+  const bob = computeIdleBob(time, 0, 5.8);
+  const recoilX = hitFlash > 0 ? -hitFlash * 8 : 0;
+  ctx.save();
+  ctx.translate(x + bob.x + recoilX, y + bob.y);
+
+  // Soft seabed shadow (stays grounded while vessel gently bobs)
   ctx.fillStyle = 'rgba(2, 8, 15, 0.55)';
   ctx.beginPath();
-  ctx.ellipse(0, 74 - bob, 72, 16, 0, 0, Math.PI * 2);
+  ctx.ellipse(-bob.x * 0.4, 74 - bob.y, 72 - bob.y * 0.6, 16, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.rotate(bob.tilt);
 
   // Rear brass thruster fin & bubble trail
   ctx.fillStyle = '#8b6229';
@@ -216,24 +248,30 @@ export function drawNavigatorVessel(ctx, x, y, time, hull = 0, hitFlash = 0) {
     ctx.stroke();
   }
 
+  if (hitFlash > 0.08) {
+    drawHitFlashOverlay(ctx, hitFlash, 74);
+  }
+
   ctx.restore();
 }
 
 export function drawEnemyCreature(ctx, enemy, x, y, time) {
   if (enemy.dead) return;
-  const bob = Math.sin(time * 2.5 + x * 0.01) * 5;
   const s = enemy.scale ?? 1;
+  const bob = computeIdleBob(time, x * 0.017, enemy.isBoss ? 6.5 : 5.4);
+  const hitRecoil = enemy.hitFlash > 0 ? enemy.hitFlash * 9 : 0;
   ctx.save();
-  ctx.translate(x + (enemy.lungeOffset || 0), y + bob);
+  ctx.translate(x + bob.x + (enemy.lungeOffset || 0) + hitRecoil, y + bob.y);
   ctx.scale(s, s);
 
-  // Seabed shadow
+  // Seabed shadow (stays grounded under creature's idle bob)
   ctx.fillStyle = 'rgba(2, 8, 15, 0.52)';
   ctx.beginPath();
-  ctx.ellipse(0, 74 - bob / s, 60, 14, 0, 0, Math.PI * 2);
+  ctx.ellipse(-bob.x * 0.35 / s, 74 - bob.y / s, 60 - bob.y * 0.45, 14, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const flash = enemy.hitFlash > 0.2;
+  ctx.rotate(bob.tilt * 0.9);
+  const flash = enemy.hitFlash > 0.18;
 
   switch (enemy.art) {
     case 'angler':
@@ -280,6 +318,11 @@ export function drawEnemyCreature(ctx, enemy, x, y, time) {
     ctx.arc(0, 0, 68, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+
+  // Crisp luminous hit-flash impact sheen
+  if (enemy.hitFlash > 0.08) {
+    drawHitFlashOverlay(ctx, enemy.hitFlash, 62);
   }
 
   ctx.restore();
