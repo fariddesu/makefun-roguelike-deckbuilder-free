@@ -1194,59 +1194,104 @@ function renderRewardScreen(ctx, app) {
   const reward = app.reward;
   if (!reward) return;
   const cx = VIEWPORT.width / 2;
+  const run = app.run;
+  const upgradedCount = run.deck.filter((c) => c.upgraded).length;
+  const strikes = run.deck.filter((c) => c.type === 'strike').length;
+  const bulwarks = run.deck.filter((c) => c.type === 'bulwark').length;
+  const currents = run.deck.filter((c) => c.type === 'current').length;
 
-  drawBrassPanel(ctx, 118, 86, 1044, 668, 18, 'rgba(8, 23, 38, 0.95)', PALETTE.brass);
+  drawBrassPanel(ctx, 96, 78, 1088, 682, 18, 'rgba(7, 22, 38, 0.95)', PALETTE.brass);
 
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.brassLight;
   ctx.font = '900 30px Georgia, serif';
-  ctx.fillText('SPOILS OF THE DEEP', cx, 134);
+  ctx.fillText('SPOILS OF THE DEEP', cx, 124);
 
   ctx.fillStyle = '#a9cde3';
-  ctx.font = '700 15px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '700 14.5px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
-    `Victory! Draft 1 card into your deck to sharpen your Tide synergies, or skip to keep your deck lean.`,
+    `Fathom ${run.fathom} Cleared  •  Draft 1 card into your deck (${strikes} Strike • ${bulwarks} Bulwark • ${currents} Current) or skip`,
     cx,
-    168,
+    156,
   );
 
-  // Spoils badges (Gold + optional Elite Charm)
-  drawHudPill(ctx, cx - 220, 192, 190, 36, '#33270d', PALETTE.gold, `+${reward.gold} GOLD SALVAGED`);
+  // 4-Pill Spoils & Run Collection Progress Strip
+  const pillY = 178;
+  drawHudPill(ctx, cx - 446, pillY, 198, 36, '#33270d', PALETTE.gold, `+${reward.gold} GOLD SALVAGED`);
   if (reward.relicId) {
     const relicDef = getRelicDef(reward.relicId);
-    drawHudPill(ctx, cx + 10, 192, 236, 36, '#15344d', relicDef.color, `CHARM: ${relicDef.name.toUpperCase()}`);
+    drawHudPill(ctx, cx - 234, pillY, 268, 36, '#13364f', relicDef.color, `NEW CHARM: ${relicDef.name.toUpperCase()}`);
   } else {
-    drawHudPill(ctx, cx + 10, 192, 210, 36, '#132d45', PALETTE.tideSwell, `DECK SIZE: ${app.run.deck.length} CARDS`);
+    drawHudPill(ctx, cx - 234, pillY, 268, 36, '#13304a', PALETTE.tideEbb, `FATHOM ${run.fathom} / 9 PROGRESS`);
   }
+  drawHudPill(
+    ctx,
+    cx + 48,
+    pillY,
+    218,
+    36,
+    '#102c44',
+    PALETTE.tideSwell,
+    `DECK: ${run.deck.length} (${upgradedCount}+ FORGED)`,
+  );
+  drawHudPill(ctx, cx + 280, pillY, 166, 36, '#261e3d', '#c084fc', `CHARMS: ${run.relics.length} / 10`);
 
-  // 3 Oversized legible cards to draft
+  // 3 Oversized legible cards to draft with rarity glow framing & synergy tags
   reward.cards.forEach((card, idx) => {
-    const cardX = cx - 285 + idx * 285;
-    const cardY = 414;
+    const cardX = cx - 294 + idx * 294;
+    const cardY = 412;
     const hitId = `reward_card_${idx}`;
     const hovered = !reward.cardPicked && app.hoverId === hitId;
+    const rarityColor =
+      card.rarity === 'rare' ? PALETTE.gold : card.rarity === 'uncommon' ? '#67f2d6' : '#a8c2d6';
+
+    // Subtle rarity spotlight behind each draft choice
+    const spot = ctx.createRadialGradient(cardX, cardY, 36, cardX, cardY, 162);
+    spot.addColorStop(0, `${rarityColor}28`);
+    spot.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = spot;
+    ctx.beginPath();
+    ctx.arc(cardX, cardY, 162, 0, Math.PI * 2);
+    ctx.fill();
+
     drawCard(ctx, card, {
       cx: cardX,
       cy: cardY - (hovered ? 16 : 0),
-      w: 214,
-      h: 292,
+      w: 218,
+      h: 294,
       scale: hovered ? 1.05 : 1,
       playable: !reward.cardPicked,
-      highlighted: hovered,
+      highlighted: hovered || card.rarity === 'rare',
     });
 
-    // Rarity tag below card
-    ctx.fillStyle =
-      card.rarity === 'rare' ? PALETTE.gold : card.rarity === 'uncommon' ? '#67f2d6' : '#a8c2d6';
-    ctx.font = '800 12px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(card.rarity.toUpperCase(), cardX, cardY + 168);
+    // Rarity + Synergy archetype tag below card
+    const synergyTag =
+      card.tidePower > 0 || card.shiftTide > 0
+        ? 'TIDE SYNERGY'
+        : card.anchor > 0 || card.barnacle > 0
+          ? 'HULL FORTRESS'
+          : card.pressure > 0 || card.soaked > 0
+            ? 'ABYSSAL COMBO'
+            : 'PELAGIC ARSENAL';
+
+    ctx.fillStyle = 'rgba(7, 22, 36, 0.92)';
+    ctx.strokeStyle = rarityColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(cardX - 98, cardY + 158, 196, 26, 13);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = rarityColor;
+    ctx.font = '800 11.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`${card.rarity.toUpperCase()}  •  ${synergyTag}`, cardX, cardY + 175);
 
     if (!reward.cardPicked) {
       registerHitbox(
         app,
         hitId,
-        { x: cardX - 110, y: cardY - 152, w: 220, h: 304 },
+        { x: cardX - 112, y: cardY - 152, w: 224, h: 306 },
         { action: 'pick_reward_card', cardIndex: idx },
       );
     }
@@ -1254,9 +1299,9 @@ function renderRewardScreen(ctx, app) {
 
   drawButton(ctx, app, {
     id: 'btn_skip_reward',
-    x: cx - 155,
-    y: 668,
-    w: 310,
+    x: cx - 165,
+    y: 676,
+    w: 330,
     h: 54,
     label: reward.cardPicked ? 'CONTINUE TO SEA CHART' : 'SKIP DRAFT  →  SEA CHART',
     accent: PALETTE.tideSwell,
@@ -1512,18 +1557,25 @@ function renderEndScreen(ctx, app, time) {
   const won = app.screen === 'victory';
   const run = app.run;
   const cx = VIEWPORT.width / 2;
+  const upgradedCount = run.deck.filter((c) => c.upgraded).length;
+  const strikes = run.deck.filter((c) => c.type === 'strike').length;
+  const bulwarks = run.deck.filter((c) => c.type === 'bulwark').length;
+  const currents = run.deck.filter((c) => c.type === 'current').length;
 
-  // Show the atmospheric final boss scene subtly behind the run summary panel
-  drawNavigatorVessel(ctx, 210, 420, time, won ? 18 : 0, won ? 0 : 0.4);
-  if (!won) {
-    drawEnemyCreature(ctx, { art: 'leviathan', scale: 1.4, hitFlash: 0, hull: 0, dead: false }, 1060, 410, time);
-  } else {
-    // Celebratory golden tide particles
+  // Show the Bathysphere & Leviathan boss trophy framing the summary panel
+  drawNavigatorVessel(ctx, 168, 430, time, won ? 18 : 0, won ? 0 : 0.4);
+  ctx.save();
+  if (won) ctx.globalAlpha = 0.52;
+  drawEnemyCreature(ctx, { art: 'leviathan', scale: 1.32, hitFlash: 0, hull: 0, dead: false }, 1112, 420, time);
+  ctx.restore();
+
+  if (won) {
+    // Celebratory golden-aqua ocean bubbles
     ctx.save();
-    for (let i = 0; i < 18; i += 1) {
-      const px = 140 + ((i * 197 + time * 26) % 1000);
-      const py = 120 + ((i * 83) % 520);
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(245, 197, 66, 0.55)' : 'rgba(73, 214, 179, 0.5)';
+    for (let i = 0; i < 20; i += 1) {
+      const px = 110 + ((i * 197 + time * 24) % 1060);
+      const py = 100 + ((i * 83) % 560);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(245, 197, 66, 0.55)' : 'rgba(73, 214, 179, 0.52)';
       ctx.beginPath();
       ctx.arc(px, py, 3 + (i % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -1533,78 +1585,110 @@ function renderEndScreen(ctx, app, time) {
 
   drawBrassPanel(
     ctx,
-    cx - 380,
-    92,
-    760,
-    644,
+    cx - 404,
+    74,
+    808,
+    690,
     20,
-    'rgba(7, 20, 34, 0.94)',
+    'rgba(7, 20, 35, 0.94)',
     won ? PALETTE.gold : '#e25454',
   );
 
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = won ? '#67f2d6' : '#ff8a8a';
-  ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(won ? 'FINAL FATHOM CLEARED — RUN COMPLETE' : 'VESSEL LOST TO THE TRENCH', cx, 136);
+  ctx.font = '800 13.5px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(won ? 'FINAL FATHOM CLEARED — RUN COMPLETE' : 'VESSEL LOST TO THE TRENCH', cx, 112);
 
   ctx.fillStyle = won ? '#fff2be' : '#ffd2d2';
-  ctx.font = '900 44px Georgia, serif';
-  ctx.fillText(won ? 'VAELGORTH SLAIN!' : 'VOYAGE ENDED', cx, 188);
+  ctx.font = '900 40px Georgia, serif';
+  ctx.fillText(won ? 'VAELGORTH SLAIN!' : 'VOYAGE ENDED', cx, 158);
 
   ctx.fillStyle = '#c4ddec';
-  ctx.font = '600 16px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '600 14.5px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(
     won
-      ? 'You conquered all 9 fathoms of the Abyssal Sea Chart and mastered the Tides.'
-      : `Your descent ended at Fathom ${run.fathom} of 9. Draft anew and brave the currents again.`,
+      ? `All 9 Abyssal Fathoms conquered  •  ${run.gold} Gold salvaged  •  ${run.hp}/${run.maxHp} Hull Integrity remaining`
+      : `Descent ended at Fathom ${run.fathom} of 9. Draft anew and brave the currents again.`,
     cx,
-    228,
+    190,
   );
 
-  // Run Summary Metric Cards
+  // 4 Run Summary Metric Cards
   const stats = [
     ['FATHOMS', `${run.fathom} / 9`, PALETTE.tideSwell],
     ['DAMAGE DEALT', String(run.stats.totalDamage), '#e06458'],
     ['CARDS PLAYED', String(run.stats.cardsPlayed), PALETTE.tideEbb],
-    ['CHARMS', String(run.relics.length), PALETTE.gold],
+    ['FINAL DECK', `${run.deck.length} (${upgradedCount}+)`, PALETTE.gold],
   ];
   stats.forEach(([label, val, col], idx) => {
-    const bx = cx - 324 + idx * 166;
-    drawBrassPanel(ctx, bx, 260, 152, 82, 10, 'rgba(12, 32, 50, 0.95)', col);
+    const bx = cx - 356 + idx * 182;
+    drawBrassPanel(ctx, bx, 210, 166, 72, 10, 'rgba(12, 32, 50, 0.95)', col);
     ctx.fillStyle = col;
-    ctx.font = '900 26px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(val, bx + 76, 296);
+    ctx.font = '900 24px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(val, bx + 83, 241);
     ctx.fillStyle = '#a8c6db';
-    ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(label, bx + 76, 324);
+    ctx.font = '800 10.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(label, bx + 83, 266);
   });
 
-  // Final Deck Showcase (top 5 signature drafted cards)
+  // Prominent Collected Nautical Charms Showcase Bar
+  drawBrassPanel(ctx, cx - 356, 294, 712, 74, 12, 'rgba(11, 29, 46, 0.94)', 'rgba(212, 168, 83, 0.72)');
   ctx.fillStyle = PALETTE.brassLight;
-  ctx.font = '800 13px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(`FINAL VOYAGE DECK (${run.deck.length} CARDS)`, cx, 374);
+  ctx.font = '800 11.5px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(`COLLECTED NAUTICAL CHARMS (${run.relics.length} / 10 DISCOVERED)`, cx, 314);
+
+  const charmDefs = run.relics.map((id) => getRelicDef(id)).filter(Boolean);
+  const charmStep = Math.min(138, 670 / Math.max(1, charmDefs.length));
+  const charmStartX = cx - ((charmDefs.length - 1) * charmStep) / 2;
+  charmDefs.forEach((def, idx) => {
+    const rx = charmStartX + idx * charmStep;
+    const ry = 344;
+    ctx.fillStyle = '#0f283e';
+    ctx.strokeStyle = def.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(rx - 38, ry, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawCardEmblem(ctx, def.icon, rx - 38, ry, 10, def.color);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f2ede0';
+    ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(def.name, rx - 19, ry + 4, charmStep - 46);
+    ctx.textAlign = 'center';
+  });
+
+  // Final Deck Showcase (composition summary + top 5 signature cards)
+  ctx.fillStyle = PALETTE.brassLight;
+  ctx.font = '800 12.5px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(
+    `FINAL VOYAGE DECK (${run.deck.length} CARDS: ${strikes} STRIKE • ${bulwarks} BULWARK • ${currents} CURRENT)`,
+    cx,
+    394,
+  );
 
   const showcase = run.deck.slice(-5);
-  const step = 144;
+  const step = 148;
   const startX = cx - ((showcase.length - 1) * step) / 2;
   showcase.forEach((card, idx) => {
     drawCard(ctx, card, {
       cx: startX + idx * step,
-      cy: 496,
-      w: 132,
-      h: 180,
+      cy: 506,
+      w: 136,
+      h: 184,
       playable: true,
-      highlighted: card.rarity === 'rare',
+      highlighted: card.rarity === 'rare' || card.upgraded,
     });
   });
 
   drawButton(ctx, app, {
     id: 'btn_new_voyage',
     x: cx - 155,
-    y: 632,
+    y: 678,
     w: 310,
-    h: 62,
+    h: 58,
     label: 'NEW VOYAGE',
     sublabel: 'Generate Fresh Sea Chart & Deck',
     accent: PALETTE.gold,
